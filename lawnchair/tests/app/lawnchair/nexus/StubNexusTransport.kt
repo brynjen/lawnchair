@@ -57,13 +57,14 @@ open class StubNexusTransport : NexusTransport {
 
     override suspend fun newsFeed(base: String, token: String, limit: Int, cursor: String?, section: String?, query: String?): NewsFeed = unused()
 
-    override suspend fun newsRefresh(base: String, token: String): NewsFeed = unused()
 
     override suspend fun newsImage(base: String, token: String, path: String): ByteArray = unused()
 
     override suspend fun newsFavorite(base: String, token: String, id: Long, favorite: Boolean): Boolean = unused()
 
     override suspend fun newsRead(base: String, token: String, id: Long, read: Boolean): Boolean = unused()
+
+    override suspend fun newsNotInterested(base: String, token: String, id: Long, notInterested: Boolean): Boolean = unused()
 
     override suspend fun quickSearch(base: String, token: String, query: String, limit: Int): NexusSearchHits = unused()
 

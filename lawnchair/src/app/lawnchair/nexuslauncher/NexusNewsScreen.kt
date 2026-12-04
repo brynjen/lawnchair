@@ -363,9 +363,32 @@ private fun NewsPanel(
         }
     }
 
+    val onNotInterested: (NewsItem) -> Unit = { item ->
+        val wanted = !item.notInterested
+        show(item.id) { it.copy(notInterested = wanted) }
+        scope.launch {
+            val now = news.setNotInterested(item, wanted) ?: !wanted
+            show(item.id) { it.copy(notInterested = now) }
+        }
+    }
+
     val article = selected
     if (article != null) {
-        DetailsScreen(article, now, pictures, onBack = { selected = null }, onDiscuss = onDiscuss, onAsk = onAsk, onFavorite = onFavorite, onRead = onRead)
+        DetailsScreen(
+            article,
+            now,
+            pictures,
+            onBack = { selected = null },
+            onDiscuss = onDiscuss,
+            onAsk = onAsk,
+            onFavorite = onFavorite,
+            onRead = onRead,
+            // Saying an article is not interesting is done with it: the view closes on the list without it.
+            onNotInterested = { item ->
+                onNotInterested(item)
+                if (!item.notInterested) selected = null
+            },
+        )
     } else {
         // The server's answer to the words as they are now, if it has come.
         val hits = found?.takeIf { (words, _) -> words == query.trim() }?.second
@@ -379,6 +402,7 @@ private fun NewsPanel(
             onDiscuss = onDiscuss,
             onFavorite = onFavorite,
             onRead = onRead,
+            onNotInterested = onNotInterested,
             now = now,
             pictures = pictures,
             query = query,
@@ -470,6 +494,7 @@ private fun ListScreen(
     onDiscuss: (NewsItem) -> Unit,
     onFavorite: (NewsItem) -> Unit,
     onRead: (NewsItem) -> Unit,
+    onNotInterested: (NewsItem) -> Unit,
     now: Instant,
     pictures: NewsPictures,
     query: String,
@@ -538,7 +563,15 @@ private fun ListScreen(
                 }
                 item(key = article.id) {
                     SwipeToRead(article.read, onRead = { onRead(article) }, onSwipeLeft = onClose) {
-                        NewsCard(article, now, pictures, query, onDiscuss = { onDiscuss(article) }, onFavorite = { onFavorite(article) }) {
+                        NewsCard(
+                            article,
+                            now,
+                            pictures,
+                            query,
+                            onDiscuss = { onDiscuss(article) },
+                            onFavorite = { onFavorite(article) },
+                            onNotInterested = { onNotInterested(article) },
+                        ) {
                             onOpen(article)
                         }
                     }
@@ -716,6 +749,7 @@ private fun NewsCard(
     query: String,
     onDiscuss: () -> Unit,
     onFavorite: () -> Unit,
+    onNotInterested: () -> Unit,
     onClick: () -> Unit,
 ) {
     val kindColor = AccentInk
@@ -752,6 +786,7 @@ private fun NewsCard(
                 )
                 // Pushed out into the card's margin so the star's edge lines up with the text above.
                 ShareButton(article, Modifier.offset(x = 10.dp))
+                NotInterestedButton(article.notInterested, onNotInterested, Modifier.offset(x = 10.dp))
                 StarButton(article.favorite, onFavorite, Modifier.offset(x = 10.dp))
             }
             Spacer(Modifier.height(2.dp))
@@ -995,6 +1030,36 @@ private fun StarButton(saved: Boolean, onClick: () -> Unit, modifier: Modifier =
     }
 }
 
+/** A circle struck through (⊘), the Not-interesting mark; drawn in the accent once it is set. */
+@Composable
+private fun NotInterestedIcon(iconSize: Dp, color: Color) {
+    Canvas(Modifier.size(iconSize)) {
+        val stroke = 1.6.dp.toPx()
+        val radius = size.minDimension / 2f - stroke
+        val centre = Offset(size.width / 2f, size.height / 2f)
+        drawCircle(color, radius, centre, style = Stroke(width = stroke))
+        val d = radius * 0.7071f
+        drawLine(color, Offset(centre.x - d, centre.y + d), Offset(centre.x + d, centre.y - d), stroke, cap = StrokeCap.Round)
+    }
+}
+
+/**
+ * Not interesting (⊘), on a card and in the article view: the article leaves this person's lists, and
+ * the night picks fewer papers like it. Tapped again (under Favorites or Read), the mark is taken back.
+ */
+@Composable
+private fun NotInterestedButton(marked: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .size(width = 40.dp, height = 30.dp)
+            .clip(RoundedCornerShape(99.dp))
+            .clickable(onClickLabel = if (marked) "Undo not interesting" else "Not interesting", role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        NotInterestedIcon(18.dp, if (marked) AccentInk else Text3)
+    }
+}
+
 /** Three dots joined by two lines, the share mark. */
 @Composable
 private fun ShareIcon(iconSize: Dp, color: Color) {
@@ -1159,6 +1224,7 @@ private fun DetailsScreen(
     onAsk: (NewsItem, String) -> Unit,
     onFavorite: (NewsItem) -> Unit,
     onRead: (NewsItem) -> Unit,
+    onNotInterested: (NewsItem) -> Unit,
 ) {
     val context = LocalContext.current
     val paper = article.kind == NewsKind.Paper
@@ -1176,6 +1242,7 @@ private fun DetailsScreen(
         Row(Modifier.fillMaxWidth().padding(8.dp, 4.dp, 16.dp, 0.dp), verticalAlignment = Alignment.CenterVertically) {
             BackArrow(onBack)
             Spacer(Modifier.weight(1f))
+            NotInterestedButton(article.notInterested, { onNotInterested(article) })
             ReadButton(article.read) { onRead(article) }
             SaveButton(article.favorite) { onFavorite(article) }
         }

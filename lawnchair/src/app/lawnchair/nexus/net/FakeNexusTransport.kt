@@ -36,7 +36,7 @@ import kotlin.math.sin
  *    **WAV tone** audio segments (played through the real [app.lawnchair.nexus.voice.NexusTtsPlayer]),
  *    then completes. Set [failMidway] to exercise the error/red-flash path.
  *  - [watchBox] loops a quiet box, then two actors working, so the orb's all-slots draw can be seen;
- *    [newsFeed] and [newsRefresh] answer with four canned cards (a paper with every field, a news card
+ *    [newsFeed] answers with four canned cards (a paper with every field, a news card
  *    with a picture, a long title with nothing else, a card with a single key point) and [newsImage]
  *    draws a gradient.
  *
@@ -267,11 +267,6 @@ class FakeNexusTransport(
         )
     }
 
-    override suspend fun newsRefresh(base: String, token: String): NewsFeed {
-        delay(1_500) // a sweep takes a while
-        return newsFeed(base, token, 50)
-    }
-
     override suspend fun newsFavorite(base: String, token: String, id: Long, favorite: Boolean): Boolean {
         delay(100)
         return favorite
@@ -280,6 +275,11 @@ class FakeNexusTransport(
     override suspend fun newsRead(base: String, token: String, id: Long, read: Boolean): Boolean {
         delay(100)
         return read
+    }
+
+    override suspend fun newsNotInterested(base: String, token: String, id: Long, notInterested: Boolean): Boolean {
+        delay(100)
+        return notInterested
     }
 
     /** One canned note and one chat that say [query], after a moment, so the row's ghosts show first. */

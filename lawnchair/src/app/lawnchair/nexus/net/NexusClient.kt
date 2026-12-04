@@ -187,10 +187,6 @@ class NexusClient(
         return readNews(post(base, "/news", token, request))
     }
 
-    /** `POST /news {"method":"refresh"}` → a sweep of the sources, then the same `NewsFeed`. Slow. */
-    override suspend fun newsRefresh(base: String, token: String): NewsFeed =
-        readNews(post(base, "/news", token, JSONObject().put("method", "refresh")))
-
     /** `POST /news {"method":"setFavorite","id":n,"favorite":b}` → whether the article is starred now (`true` / `false`). */
     override suspend fun newsFavorite(base: String, token: String, id: Long, favorite: Boolean): Boolean {
         val request = JSONObject().put("method", "setFavorite").put("id", id).put("favorite", favorite)
@@ -203,6 +199,13 @@ class NexusClient(
         val request = JSONObject().put("method", "setRead").put("id", id).put("read", read)
         return post(base, "/news", token, request).trim().toBooleanStrictOrNull()
             ?: throw java.io.IOException("Unreadable answer to setRead")
+    }
+
+    /** `POST /news {"method":"setNotInterested","id":n,"notInterested":b}` → whether the article is marked so now. */
+    override suspend fun newsNotInterested(base: String, token: String, id: Long, notInterested: Boolean): Boolean {
+        val request = JSONObject().put("method", "setNotInterested").put("id", id).put("notInterested", notInterested)
+        return post(base, "/news", token, request).trim().toBooleanStrictOrNull()
+            ?: throw java.io.IOException("Unreadable answer to setNotInterested")
     }
 
     /** `POST /quickSearch {"method":"search","query":q,"limit":n}` → the server's `QuickSearchResult`. */

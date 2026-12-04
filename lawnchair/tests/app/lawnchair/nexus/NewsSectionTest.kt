@@ -54,6 +54,24 @@ class NewsSectionTest {
     }
 
     @Test
+    fun `an article said to be not interesting is in no list but Favorites and Read, and the mark is read and kept`() {
+        val dull = item(1).copy(notInterested = true)
+        val dullButStarred = item(2).copy(notInterested = true, favorite = true)
+        val dullAndRead = item(3).copy(notInterested = true, read = true)
+        val plain = item(4)
+        val all = listOf(dull, dullButStarred, dullAndRead, plain)
+        for (section in listOf(NewsSection.Now, NewsSection.Ai, NewsSection.Papers, NewsSection.Norway)) {
+            assertEquals(listOf(4L), all.filter { it.isIn(section) }.map { it.id })
+        }
+        assertEquals(listOf(2L), all.filter { it.isIn(NewsSection.Saved) }.map { it.id })
+        assertEquals(listOf(3L), all.filter { it.isIn(NewsSection.Read) }.map { it.id })
+
+        val wire = parseNewsFeed("""{"cards":[{"id":1,"title":"T","notInterested":true},{"id":2,"title":"U"}]}""")!!
+        assertEquals(listOf(true, false), wire.items.map { it.notInterested })
+        assertEquals(wire, parseNewsFeed(wire.toJson()))
+    }
+
+    @Test
     fun `a star is put on one card and no other`() {
         val feed = NewsFeed(listOf(item(1), item(2)), null, nextCursor = "c")
         val starred = feed.withFavorite(2, true)

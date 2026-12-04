@@ -77,6 +77,8 @@ data class NewsItem(
     val favorite: Boolean = false,
     /** This person has marked it read: it leaves the lists (starred or not) and is found under Read. */
     val read: Boolean = false,
+    /** This person has said it is not interesting (⊘): it leaves every list but Favorites and Read. */
+    val notInterested: Boolean = false,
     /** In the morning's edition (All), its group: `norway`, `world` or `research`; null in any other list. */
     val editionGroup: String? = null,
     /**
@@ -163,6 +165,7 @@ internal fun parseNewsItem(element: JsonElement): NewsItem? {
         translated = (o["translated"] as? JsonPrimitive)?.booleanOrNull ?: false,
         favorite = (o["favorite"] as? JsonPrimitive)?.booleanOrNull ?: false,
         read = (o["read"] as? JsonPrimitive)?.booleanOrNull ?: false,
+        notInterested = (o["notInterested"] as? JsonPrimitive)?.booleanOrNull ?: false,
         editionGroup = o.text("editionGroup")?.trim()?.takeIf { it.isNotEmpty() },
         articleMarkdown = o.text("article")?.takeIf { it.isNotBlank() },
         sources = (o["sources"] as? JsonArray).orEmpty().mapNotNull { parseReport(it) },
@@ -228,6 +231,7 @@ fun NewsFeed.toJson(): String = buildJsonObject {
                 put("translated", item.translated)
                 put("favorite", item.favorite)
                 put("read", item.read)
+                put("notInterested", item.notInterested)
                 put("editionGroup", item.editionGroup)
                 put("article", item.articleMarkdown)
                 putJsonArray("sources") {
@@ -293,12 +297,13 @@ fun NewsFeed.withRead(id: Long, read: Boolean): NewsFeed = updated(id) { it.copy
 
 /**
  * Whether [item] is in [section]'s list as the person has it now: the starred ones are Favorites, the
- * read ones are Read, and every other list leaves out what was read, starred or not. The
+ * read ones are Read, and every other list leaves out what was read, starred or not, and what they
+ * said is not interesting. The
  * server cuts the lists the same way; this keeps a list right between one answer and the next (a
  * star or a Read mark just made, a copy saved before it).
  */
 fun NewsItem.isIn(section: NewsSection): Boolean = when (section) {
     NewsSection.Saved -> favorite
     NewsSection.Read -> read
-    else -> !read
+    else -> !read && !notInterested
 }

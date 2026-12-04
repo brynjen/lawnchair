@@ -114,12 +114,6 @@ interface NexusTransport {
     ): NewsFeed
 
     /**
-     * Ask the server to sweep its news sources now and return the feed (`POST /news
-     * {"method":"refresh"}`). May take many seconds.
-     */
-    suspend fun newsRefresh(base: String, token: String): NewsFeed
-
-    /**
      * A news picture's bytes: [path] is the server's own (`/uploads/system/news/<hash>.jpg`), fetched
      * with the session key like any upload. Throws for a path that is not this server's.
      */
@@ -137,6 +131,13 @@ interface NexusTransport {
      * "read":b}`) and answers whether it is marked now, like [newsFavorite].
      */
     suspend fun newsRead(base: String, token: String, id: Long, read: Boolean): Boolean
+
+    /**
+     * Marks article [id] not interesting for this person, or takes the mark back (`POST /news
+     * {"method":"setNotInterested","id":n,"notInterested":b}`), and answers whether it is marked now,
+     * like [newsFavorite].
+     */
+    suspend fun newsNotInterested(base: String, token: String, id: Long, notInterested: Boolean): Boolean
 
     /**
      * What the launcher's search field finds for [query] in this person's notes, chats and the News

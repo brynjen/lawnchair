@@ -117,12 +117,7 @@ class NexusClientHttpTest {
     }
 
     @Test
-    fun `a refresh is a POST of the refresh method, and a body that is not a feed fails`() {
-        val seen = LinkedBlockingQueue<Seen>()
-        val base = serve(200, feedJson.toByteArray(), seen)
-        runBlocking { NexusClient().newsRefresh(base, "k") }
-        assertEquals("refresh", JSONObject(seen.poll(5, TimeUnit.SECONDS)!!.body).getString("method"))
-
+    fun `a body that is not a feed fails`() {
         val broken = serve(200, "{\"nothing\":1}".toByteArray(), LinkedBlockingQueue())
         try {
             runBlocking { NexusClient().newsFeed(broken, "k", 10) }

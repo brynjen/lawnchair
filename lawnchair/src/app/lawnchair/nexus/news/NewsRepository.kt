@@ -59,11 +59,15 @@ class NewsCache(private val dir: File) {
     fun markRead(serverUrl: String, authKey: String, item: NewsItem, read: Boolean) =
         follow(serverUrl, authKey, item, "read", read) { it.copy(read = read) }
 
+    /** The same for a Not-interesting mark: the copies that hold the card get the flag, and no list gains it. */
+    fun markNotInterested(serverUrl: String, authKey: String, item: NewsItem, notInterested: Boolean) =
+        follow(serverUrl, authKey, item, null, notInterested) { it.copy(notInterested = notInterested) }
+
     private fun follow(
         serverUrl: String,
         authKey: String,
         item: NewsItem,
-        special: String,
+        special: String?,
         member: Boolean,
         change: (NewsItem) -> NewsItem,
     ) {
@@ -71,7 +75,7 @@ class NewsCache(private val dir: File) {
             val feed = read(serverUrl, authKey, section) ?: continue
             if (feed.items.any { it.id == item.id }) write(serverUrl, authKey, feed.updated(item.id, change), section)
         }
-        val copy = read(serverUrl, authKey, special) ?: return
+        val copy = special?.let { read(serverUrl, authKey, it) } ?: return
         val others = copy.items.filter { it.id != item.id }
         val items = if (member) {
             (others + change(item)).sortedWith(compareByDescending<NewsItem> { it.publishedAt }.thenByDescending { it.id })
@@ -130,18 +134,6 @@ class NewsRepository(
     }
 
     /**
-     * Asks the server to sweep its sources now (it may take many seconds), then loads the feed, and
-     * says what came of it ([refreshResult], against what the page [shown]). If the sweep fails or
-     * times out the feed is loaded anyway; if only the load fails the sweep's own answer, the same
-     * shape, is used; if both fail the result is [RefreshResult.Unreachable] and the saved copy stays.
-     */
-    suspend fun sweep(shown: NewsFeed?, section: String? = null): RefreshResult = calls.withLock {
-        val swept = attempt(SWEEP_TIMEOUT_MS) { transport.newsRefresh(serverUrl, authKey) }
-        // The sweep's own answer is the page of everything: it stands in only for that page.
-        refreshResult(shown, fetch(section) ?: if (section == null) swept?.also { save(it, null) } else null)
-    }
-
-    /**
      * Stars or un-stars [item] on the server and answers whether it is starred now, or null when the
      * server could not be asked (nothing changed there). The saved copies follow ([NewsCache.markFavorite]).
      */
@@ -158,6 +150,17 @@ class NewsRepository(
     suspend fun setRead(item: NewsItem, read: Boolean): Boolean? = calls.withLock {
         attempt(LOAD_TIMEOUT_MS) { transport.newsRead(serverUrl, authKey, item.id, read) }?.also { now ->
             withContext(Dispatchers.IO) { cache.markRead(serverUrl, authKey, item, now) }
+        }
+    }
+
+    /**
+     * Marks [item] not interesting, or takes the mark back, on the server and answers whether it is
+     * marked now, or null when the server could not be asked. The saved copies follow
+     * ([NewsCache.markNotInterested]).
+     */
+    suspend fun setNotInterested(item: NewsItem, notInterested: Boolean): Boolean? = calls.withLock {
+        attempt(LOAD_TIMEOUT_MS) { transport.newsNotInterested(serverUrl, authKey, item.id, notInterested) }?.also { now ->
+            withContext(Dispatchers.IO) { cache.markNotInterested(serverUrl, authKey, item, now) }
         }
     }
 
@@ -181,6 +184,5 @@ class NewsRepository(
         /** How many cards one `feed` call asks for. */
         const val LIMIT = 50
         private const val LOAD_TIMEOUT_MS = 30_000L
-        private const val SWEEP_TIMEOUT_MS = 90_000L
     }
 }
