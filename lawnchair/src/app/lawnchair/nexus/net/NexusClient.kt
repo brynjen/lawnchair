@@ -122,6 +122,24 @@ class NexusClient(
     suspend fun bannerAct(base: String, token: String, id: String): app.lawnchair.nexus.BannerState =
         app.lawnchair.nexus.parseBannerState(post(base, "/banner", token, JSONObject().put("id", id).put("method", "act")))
 
+    /**
+     * `POST /notification {"messageId", "method":"chatNotice"}` → what to show for the lead's report of
+     * finished runs, or `null` when it is not this person's.
+     */
+    suspend fun chatNotice(base: String, token: String, messageId: Int): app.lawnchair.nexus.push.ChatNotice? =
+        app.lawnchair.nexus.push.parseChatNotice(
+            post(base, "/notification", token, JSONObject().put("messageId", messageId).put("method", "chatNotice")),
+        )
+
+    /**
+     * `POST /notification {"feedbackId", "method":"approvalNotice"}` → what to show for a run waiting for
+     * this person's approval, or `null` once it waits no more.
+     */
+    suspend fun approvalNotice(base: String, token: String, feedbackId: Int): app.lawnchair.nexus.push.ChatNotice? =
+        app.lawnchair.nexus.push.parseChatNotice(
+            post(base, "/notification", token, JSONObject().put("feedbackId", feedbackId).put("method", "approvalNotice")),
+        )
+
     /** `POST /banner {"id", "method":"jobNotice"}` → `{"title","text"}`, or `null`. */
     suspend fun bannerJobNotice(base: String, token: String, id: Int): app.lawnchair.nexus.BannerNotice? =
         app.lawnchair.nexus.parseBannerNotice(post(base, "/banner", token, JSONObject().put("id", id).put("method", "jobNotice")))

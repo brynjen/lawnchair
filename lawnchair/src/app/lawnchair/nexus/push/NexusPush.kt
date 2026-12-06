@@ -29,6 +29,24 @@ sealed interface NexusPush {
      */
     data object CyberCards : NexusPush
 
+    /**
+     * The lead's reply [messageId], a turn of its own that reported this person's finished runs:
+     * never shown as it is. The phone asks what to show (`notification.chatNotice`, [NexusChatNotices]).
+     */
+    data class ChatReply(val messageId: Int) : NexusPush
+
+    /**
+     * A run of this person's waits for their approval [feedbackId]: never shown as it is. The phone
+     * asks what to show (`notification.approvalNotice`, [NexusChatNotices]).
+     */
+    data class ApprovalWaiting(val feedbackId: Int) : NexusPush
+
+    /**
+     * Eir has a check-in [id] for this person: shown with [title], which says nothing about them
+     * ("Eir has a note for you"); a tap opens it in the app, which reads it over the sealed route.
+     */
+    data class CoachCheckIn(val id: String, val title: String) : NexusPush
+
     /** A word of Nexus's own that this build does not know: not a notification either. */
     data object Other : NexusPush
 }
@@ -42,6 +60,11 @@ fun decodeNexusPush(title: String, body: String): NexusPush {
         }
         word?.optString("nexus") == "coder" -> NexusPush.CoderQuestions
         word?.optString("nexus") == "cyber" -> NexusPush.CyberCards
+        word?.optString("nexus") == "chat" && word.optInt("m") > 0 -> NexusPush.ChatReply(word.optInt("m"))
+        word?.optString("nexus") == "approval" && word.optInt("f") > 0 ->
+            NexusPush.ApprovalWaiting(word.optInt("f"))
+        word?.optString("nexus") == "coach" && word.optString("id").isNotEmpty() ->
+            NexusPush.CoachCheckIn(word.optString("id"), word.optString("title"))
         word?.has("nexus") == true -> NexusPush.Other
         else -> NexusPush.Notification(title, body)
     }

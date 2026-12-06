@@ -2,6 +2,8 @@ package app.lawnchair.nexus
 
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import app.lawnchair.nexus.buds.NexusBudsBridge
 import app.lawnchair.nexus.buds.NexusBudsTrigger
 import io.flutter.embedding.android.FlutterFragmentActivity
@@ -63,6 +65,7 @@ class NexusAppActivity : FlutterFragmentActivity() {
 
     override fun onResume() {
         super.onResume()
+        front = this
         NexusBudsBridge.resumed = true
         // In front is where the double-tap service may be started (e.g. after a reboot), if it is wanted.
         NexusBudsTrigger.sync(this)
@@ -72,6 +75,7 @@ class NexusAppActivity : FlutterFragmentActivity() {
     }
 
     override fun onPause() {
+        if (front === this) front = null
         NexusBudsBridge.resumed = false
         NexusBudsBridge.onLeft?.invoke()
         super.onPause()
@@ -109,10 +113,33 @@ class NexusAppActivity : FlutterFragmentActivity() {
          * [agentId] is the agent of a direct session.
          */
         fun chatIntent(context: Context, conversationId: Int, title: String, agentId: String?): Intent =
+            routeIntent(context, chatRoute(conversationId, title, agentId))
+
+        /** Opens the app at [route] of nexus_mobile's router, over its Home, so back lands there. */
+        fun routeIntent(context: Context, route: String): Intent =
             Intent(context, NexusAppActivity::class.java)
                 .putExtra(EXTRA_START, START_ROUTE)
-                .putExtra(EXTRA_ROUTE, chatRoute(conversationId, title, agentId))
+                .putExtra(EXTRA_ROUTE, route)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+        /** The app while it is in front (resumed), so a notice can be shown in it rather than posted. */
+        @Volatile
+        private var front: NexusAppActivity? = null
+
+        private val main = Handler(Looper.getMainLooper())
+
+        /**
+         * Hands a notice to the app to drop down from its top for a moment, when the app is in front
+         * and listening; false when it is not, and the caller posts a notification instead. [route]
+         * is where a tap on it goes; the app shows nothing when it is already in [conversationId].
+         */
+        fun showNotice(title: String, text: String, route: String, conversationId: Int): Boolean {
+            val activity = front ?: return false
+            if (activity.launcherLine == null) return false
+            val notice = mapOf("title" to title, "text" to text, "route" to route, "conversationId" to conversationId)
+            main.post { activity.launcherLine?.invokeMethod("notice", notice) }
+            return true
+        }
     }
 }
 

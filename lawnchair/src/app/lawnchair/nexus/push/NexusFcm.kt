@@ -46,14 +46,25 @@ class NexusFcmService : FirebaseMessagingService() {
         if (!NexusPushTrigger.wanted(this)) return
         PushStats.process.message()
         val data = message.data
+        // Each kind is shown only while its own switch in the app is on (NexusPushKinds).
+        fun wants(kind: String) = NexusPushKinds.wanted(this, kind)
         val work: Job? = when (val push = decodeNexusPush(data["title"].orEmpty(), data["body"].orEmpty())) {
             is NexusPush.Notification -> {
                 postPushNotification(this, message.messageId ?: push.text, push.title, push.text)
                 null
             }
-            is NexusPush.Nudge -> NexusBannerSync.onNudge(this, push.jobs)
-            NexusPush.CoderQuestions -> NexusCoderQuestions.onNudge(this)
-            NexusPush.CyberCards -> NexusCyberCards.onNudge(this)
+            // The banner follows the box whatever is switched off; only a job's end is a notification.
+            is NexusPush.Nudge -> NexusBannerSync.onNudge(this, if (wants("jobs")) push.jobs else emptyList())
+            NexusPush.CoderQuestions -> if (wants("coder")) NexusCoderQuestions.onNudge(this) else null
+            NexusPush.CyberCards -> if (wants("cyber")) NexusCyberCards.onNudge(this) else null
+            is NexusPush.ChatReply ->
+                if (wants("reports")) NexusChatNotices.onChatReply(this, push.messageId) else null
+            is NexusPush.ApprovalWaiting ->
+                if (wants("approvals")) NexusChatNotices.onApproval(this, push.feedbackId) else null
+            is NexusPush.CoachCheckIn -> {
+                if (wants("coach")) NexusChatNotices.onCoachCheckIn(this, push.id, push.title)
+                null
+            }
             NexusPush.Other -> null
         }
         // On FCM's own worker thread, which may be held this long.
@@ -192,6 +203,17 @@ object NexusPushTrigger {
         prefs.edit().remove(KEY_TOKEN).remove(KEY_FOR).apply()
         Log.i(TAG, "push_unregistered")
     }
+}
+
+/**
+ * The app's switch for each kind of notification (Settings → Notifications, `PushKind` in
+ * nexus_mobile), saved as `settings.push.<kind>`: `reports`, `approvals`, `coach`, `coder`, `jobs`,
+ * `cyber`. A kind is shown unless its switch was turned off.
+ */
+object NexusPushKinds {
+    fun wanted(context: Context, kind: String): Boolean =
+        context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+            .getBoolean("flutter.settings.push.$kind", true)
 }
 
 /**
