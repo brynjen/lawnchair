@@ -92,11 +92,20 @@ class NexusClient(
         return b64.takeIf { it.isNotEmpty() }?.let { runCatching { Base64.getDecoder().decode(it) }.getOrNull() }
     }
 
-    /** `POST /push {"method":"subscription"}` → `{"url","keepaliveSeconds"}`, or `null`. */
-    override suspend fun pushSubscription(base: String, token: String): app.lawnchair.nexus.push.PushSubscription? =
-        app.lawnchair.nexus.push.parsePushSubscription(
-            post(base, "/push", token, JSONObject().put("method", "subscription")),
+    /** `POST /notification {"method":"registerToken","token","platform":"android"}`: this phone's FCM token, for this person. */
+    suspend fun registerPushToken(base: String, token: String, fcmToken: String) {
+        post(
+            base,
+            "/notification",
+            token,
+            JSONObject().put("method", "registerToken").put("token", fcmToken).put("platform", "android"),
         )
+    }
+
+    /** `POST /notification {"method":"unregisterToken","token"}`: the server sends this phone nothing more. */
+    suspend fun unregisterPushToken(base: String, token: String, fcmToken: String) {
+        post(base, "/notification", token, JSONObject().put("method", "unregisterToken").put("token", fcmToken))
+    }
 
     /**
      * `POST /power {"method":"record", …}` → the recording's id. [recording] is the call's arguments as

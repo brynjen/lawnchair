@@ -12,6 +12,7 @@ import app.lawnchair.nexus.NexusConfig
 import app.lawnchair.nexus.net.SealedHostClient
 import com.android.launcher3.BuildConfig
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
@@ -27,7 +28,7 @@ import kotlinx.coroutines.sync.withLock
  * kept for the phone (a run the person started here, or from NexusCoder while away from the Mac)
  * gets one notification for its session, shown once, and taken away once the session is opened or
  * sent something. Fetched with the screen off too: a question waits ten minutes by default, and the
- * push socket is up anyway.
+ * server's nudge comes at high priority, which wakes the phone.
  */
 object NexusCoderQuestions {
     private const val TAG = "NexusCoderQuestions"
@@ -43,9 +44,9 @@ object NexusCoderQuestions {
     private val sealKey: ByteArray
         get() = Base64.decode(BuildConfig.NEXUS_RELAY_PUBLIC_KEY.trim(), Base64.DEFAULT)
 
-    fun onNudge(context: Context) {
+    fun onNudge(context: Context): Job {
         val app = context.applicationContext
-        scope.launch { refreshing.withLock { refresh(app) } }
+        return scope.launch { refreshing.withLock { refresh(app) } }
     }
 
     private fun refresh(app: Context) {

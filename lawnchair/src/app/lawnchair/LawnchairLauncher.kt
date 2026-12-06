@@ -481,11 +481,10 @@ class LawnchairLauncher : QuickstepLauncher() {
     override fun onResume() {
         super.onResume()
         restartIfPending()
-        // The home screen is in front: where Nexus's push connection may be started if it is not up.
+        // The home screen is in front: this phone's push token is checked with the server.
         app.lawnchair.nexus.push.NexusPushTrigger.sync(this)
-        // And where Nexus's banner is brought up to date, and the person asked once to let it listen.
+        // And Nexus's banner is brought up to date.
         app.lawnchair.nexus.NexusBannerSync.refresh(this)
-        app.lawnchair.nexus.NexusBackgroundListening.askOnce(this)
         refreshPredictionContainersFromModel()
 
         dragLayer.viewTreeObserver.addOnDrawListener(

@@ -296,6 +296,11 @@ android {
         github {
             applicationId 'no.nordli.nexus'
             dimension "channel"
+            // FCM, Nexus's push (docs/features/push.md in nexus): the Firebase app's values from the
+            // gitignored google-services.json beside this file, as the resources Firebase reads at
+            // start. Read here rather than by Google's plugin, so a checkout without the file still
+            // builds, with no push.
+            firebaseResources(applicationId).each { name, value -> resValue("string", name, value) }
         }
 
         nightly {
@@ -416,12 +421,35 @@ composeCompiler {
 
 addFrameworkJar('framework-16.jar')
 
+/**
+ * The resources Firebase initialises from (what Google's plugin would write), for the app in
+ * google-services.json whose package is [packageName]; none when the file is absent.
+ */
+def firebaseResources(String packageName) {
+    def file = rootProject.file('google-services.json')
+    if (!file.exists()) {
+        logger.warn("No google-services.json: this build has no push (FCM).")
+        return [:]
+    }
+    def json = new groovy.json.JsonSlurper().parse(file)
+    def client = json.client.find { it.client_info.android_client_info.package_name == packageName }
+    if (client == null) throw new GradleException("google-services.json has no Android app for ${packageName}.")
+    return [
+        google_app_id      : client.client_info.mobilesdk_app_id,
+        google_api_key     : client.api_key[0].current_key,
+        gcm_defaultSenderId: json.project_info.project_number,
+        project_id         : json.project_info.project_id,
+    ]
+}
+
 dependencies {
     testImplementation libs.junit
     // The platform's org.json is a stub in JVM unit tests; the real one lets NexusClient run there.
     testImplementation 'org.json:json:20250107'
     // The Nexus orb, at the neural_orb_android version nexus resolved (settings.gradle).
     implementation "no.nordli:neural-orb-android:${gradle.neuralOrbAndroid.version}"
+    // Nexus's push: FCM data messages (app.lawnchair.nexus.push.NexusFcmService).
+    implementation libs.firebase.messaging
     // The Nexus app itself (nexus_mobile as a release Flutter AAR; `melos app:aar`),
     // hosted by app.lawnchair.nexus.NexusAppActivity — one APK for home + app.
     implementation 'no.nordli.nexus.module:flutter_release:1.0'

@@ -103,6 +103,8 @@ opto-domain = { group = "com.patrykmichalik.opto", name = "domain", version.ref 
 retrofit-core = { group = "com.squareup.retrofit2", name = "retrofit", version.ref = "retrofit" }
 retrofit-converter-kotlinx = { group = "com.squareup.retrofit2", name = "converter-kotlinx-serialization", version.ref = "retrofit" }
 okhttp = "com.squareup.okhttp3:okhttp:5.5.1"
+# Nexus's push (app.lawnchair.nexus.push.NexusFcmService): FCM data messages, nothing else of Firebase.
+firebase-messaging = "com.google.firebase:firebase-messaging:26.0.2"
 
 # Room
 room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "androidx-room" }

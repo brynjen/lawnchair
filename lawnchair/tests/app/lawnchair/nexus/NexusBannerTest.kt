@@ -11,7 +11,6 @@ class NexusBannerTest {
 
     private val clock: (Long) -> String = { "14:02" }
     private val idleBuds = NexusBanner.VoiceLine("Double-tap your earbuds to talk to Nexus", inTurn = false)
-    private val listening = NexusBanner.PushLine(connectedAt = 1, received = 3)
     private val cancel = NexusBanner.BannerAction("cancelJob:12", "Cancel job…", "Cancel eval/findability?")
     private val max = NexusBanner.BoxLine(
         online = true,
@@ -22,7 +21,7 @@ class NexusBannerTest {
 
     @Test
     fun `the line is the box, and pulled open the server's lines follow it`() {
-        val text = bannerText(idleBuds, listening, max, clock)
+        val text = bannerText(idleBuds, max, clock)
         assertEquals("Online · Max LLM · eval/findability since 13:10", text.summary)
         assertEquals(
             listOf(
@@ -36,29 +35,25 @@ class NexusBannerTest {
 
     @Test
     fun `a server that says nothing of a mode is just online`() {
-        assertEquals("Online", bannerText(null, listening, NexusBanner.BoxLine(online = true), clock).summary)
+        assertEquals("Online", bannerText(null, NexusBanner.BoxLine(online = true), clock).summary)
     }
 
     @Test
     fun `a server that does not answer is offline since then, with nothing old beneath it`() {
-        val text = bannerText(null, listening, NexusBanner.BoxLine(online = false, since = 5), clock)
+        val text = bannerText(null, NexusBanner.BoxLine(online = false, since = 5), clock)
         assertEquals(BannerText("Offline since 14:02", listOf("Offline since 14:02")), text)
     }
 
     @Test
     fun `a turn that is going on takes the line, and the box stands beneath it`() {
-        val text = bannerText(NexusBanner.VoiceLine("Listening… double-tap to send", inTurn = true), listening, max, clock)
+        val text = bannerText(NexusBanner.VoiceLine("Listening… double-tap to send", inTurn = true), max, clock)
         assertEquals("Listening… double-tap to send", text.summary)
         assertEquals("Online · Max LLM · eval/findability since 13:10", text.lines[1])
     }
 
     @Test
-    fun `before the first answer it says only what is not up`() {
-        assertEquals(
-            BannerText("Notifications: connecting", listOf("Notifications: connecting")),
-            bannerText(null, NexusBanner.PushLine(connectedAt = null, received = 0), null, clock),
-        )
-        assertEquals(BannerText("Nexus", listOf("Nexus")), bannerText(idleBuds, listening, null, clock))
+    fun `before the first answer it says only Nexus`() {
+        assertEquals(BannerText("Nexus", listOf("Nexus")), bannerText(idleBuds, null, clock))
     }
 
     @Test

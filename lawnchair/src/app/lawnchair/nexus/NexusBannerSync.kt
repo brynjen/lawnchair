@@ -17,6 +17,7 @@ import app.lawnchair.nexus.net.NexusUnauthorizedException
 import app.lawnchair.nexus.push.postPushNotification
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
@@ -27,7 +28,7 @@ import org.json.JSONObject
  * Keeps [NexusBanner.box] in line with the server (nexus `docs/ROADMAP.md`, "The banner"). Android
  * does not say when the shade is pulled down, so the banner is fetched at the moments that can be
  * known: the screen comes on, the home screen or the app comes to the front, the server's nudge on
- * the push socket says the box changed, and a button of the banner was pressed. Nothing is polled,
+ * the push says the box changed, and a button of the banner was pressed. Nothing is polled,
  * and with the screen off a nudge fetches nothing: the next screen-on does.
  */
 object NexusBannerSync {
@@ -42,7 +43,7 @@ object NexusBannerSync {
 
     @Volatile private var fetchedAt = 0L
 
-    /** How often the banner was fetched and how many nudges came, for the push service's dump. */
+    /** How often the banner was fetched and how many nudges came, for NexusFcmService's dump. */
     @Volatile var fetches = 0
         private set
 
@@ -97,12 +98,12 @@ object NexusBannerSync {
      * the next screen-on fetches it. A job that left the card is asked about either way, since its
      * end is a notification for the person it concerns.
      */
-    fun onNudge(context: Context, jobs: List<Int>) {
+    fun onNudge(context: Context, jobs: List<Int>): Job? {
         val app = context.applicationContext
         nudges++
         if (app.getSystemService(PowerManager::class.java).isInteractive) refresh(app, now = true)
-        if (jobs.isEmpty()) return
-        scope.launch {
+        if (jobs.isEmpty()) return null
+        return scope.launch {
             val status = NexusConfig.read(app)
             if (!status.enabled) return@launch
             for (job in jobs) {

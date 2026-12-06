@@ -12,6 +12,7 @@ import app.lawnchair.nexus.NexusConfig
 import app.lawnchair.nexus.net.SealedHostClient
 import com.android.launcher3.BuildConfig
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
@@ -38,9 +39,9 @@ object NexusCyberCards {
     private val sealKey: ByteArray
         get() = Base64.decode(BuildConfig.NEXUS_RELAY_PUBLIC_KEY.trim(), Base64.DEFAULT)
 
-    fun onNudge(context: Context) {
+    fun onNudge(context: Context): Job {
         val app = context.applicationContext
-        scope.launch { refreshing.withLock { refresh(app) } }
+        return scope.launch { refreshing.withLock { refresh(app) } }
     }
 
     private fun refresh(app: Context) {

@@ -16,16 +16,15 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * The one ongoing notification Nexus keeps while it works in the background. Every foreground
- * service of the launcher (the earbuds' double tap, the push connection) stands behind this same
- * notification, so the shade has one line for Nexus, and not a banner for each service. The system
- * keeps a notification that two foreground services share for as long as either of them runs.
+ * The one ongoing notification Nexus keeps while it works in the background: the earbuds' service
+ * stands behind it, and it is in the shade while that runs. Push comes through FCM and runs no
+ * service of its own, so it does not keep the banner up (docs/features/push.md in nexus).
  *
  * What it says is the box: whether it can be reached, the mode it is in and the job that holds it,
  * with the buttons that fit that state ([box], kept current by [NexusBannerSync]; nexus
  * `docs/ROADMAP.md`, "The banner"). A turn going on in the earbuds takes the line while it lasts.
  *
- * A service sets its part ([voice], [push]) and calls [show]; it clears its part when it stops.
+ * A service sets its part ([voice]) and calls [show]; it clears its part when it stops.
  */
 object NexusBanner {
     const val ID = 7410
@@ -34,17 +33,11 @@ object NexusBanner {
     /** What the earbuds' service says, or null while it is not running. */
     @Volatile var voice: VoiceLine? = null
 
-    /** How the push connection stands, or null while it is not running. */
-    @Volatile var push: PushLine? = null
-
     /** What the server last said of the box, or that it did not answer; null before the first answer. */
     @Volatile var box: BoxLine? = null
 
     /** The earbuds' line: [text] as the service words it, [inTurn] while a turn is going on. */
     data class VoiceLine(val text: String, val inTurn: Boolean)
-
-    /** The push connection: listening since [connectedAt], or trying to connect (null); [received] so far. */
-    data class PushLine(val connectedAt: Long?, val received: Int)
 
     /**
      * The box as the server described it: [headline] for the one line, [lines] for the banner pulled
@@ -62,7 +55,7 @@ object NexusBanner {
     data class BannerAction(val id: String, val label: String, val confirm: String?)
 
     /** Whether a service stands behind the banner, so it is in the shade. */
-    val shown: Boolean get() = voice != null || push != null
+    val shown: Boolean get() = voice != null
 
     fun build(context: Context): Notification {
         val manager = context.getSystemService(NotificationManager::class.java)
@@ -71,7 +64,7 @@ object NexusBanner {
         manager.deleteNotificationChannel("nexus_buds")
         manager.deleteNotificationChannel("nexus_push_service")
         val box = box
-        val text = bannerText(voice, push, box, ::clock)
+        val text = bannerText(voice, box, ::clock)
         val open = PendingIntent.getActivity(
             context,
             0,
@@ -95,26 +88,6 @@ object NexusBanner {
     fun show(context: Context) {
         if (!shown) return
         context.getSystemService(NotificationManager::class.java).notify(ID, build(context))
-    }
-
-    /**
-     * Says that Nexus is not listening: the system refused the push service (the launcher came up
-     * with the screen off and is not let off battery optimisation), and it starts at the next unlock.
-     * The service's own banner takes this one's place when it starts.
-     */
-    fun showNotListening(context: Context) {
-        if (shown) return
-        val manager = context.getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Nexus in the background", NotificationManager.IMPORTANCE_LOW))
-        manager.notify(
-            ID,
-            Notification.Builder(context, CHANNEL)
-                .setSmallIcon(R.drawable.ic_nexus_status_offline)
-                .setContentTitle("Nexus")
-                .setContentText(NOT_LISTENING)
-                .setOnlyAlertOnce(true)
-                .build(),
-        )
     }
 
     private fun action(context: Context, index: Int, button: BannerButton): Notification.Action {
@@ -164,8 +137,6 @@ object NexusBanner {
     }
 
     private fun clock(at: Long): String = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(at))
-
-    const val NOT_LISTENING = "Not listening until you unlock"
 }
 
 /** What the banner says: [summary] on its one line, [lines] when it is pulled open. */
@@ -174,12 +145,10 @@ data class BannerText(val summary: String, val lines: List<String>)
 /**
  * The banner's words. The one line is the box: `Online`, with what the server said of it, or
  * `Offline since` the time it stopped answering. A turn that is going on in the earbuds is the news
- * and takes the line to itself. Pulled open, the state stands first and the server's lines follow;
- * the push connection is named only while it is not up.
+ * and takes the line to itself. Pulled open, the state stands first and the server's lines follow.
  */
 fun bannerText(
     voice: NexusBanner.VoiceLine?,
-    push: NexusBanner.PushLine?,
     box: NexusBanner.BoxLine?,
     clock: (Long) -> String,
 ): BannerText {
@@ -190,9 +159,8 @@ fun bannerText(
         else -> "Online · ${box.headline}"
     }
     val turn = voice?.takeIf { it.inTurn }?.text
-    val connecting = if (push != null && push.connectedAt == null) "Notifications: connecting" else null
-    val summary = turn ?: state ?: connecting ?: "Nexus"
-    val lines = listOfNotNull(turn, state) + (if (box?.online == true) box.lines else emptyList()) + listOfNotNull(connecting)
+    val summary = turn ?: state ?: "Nexus"
+    val lines = listOfNotNull(turn, state) + (if (box?.online == true) box.lines else emptyList())
     return BannerText(summary, lines.ifEmpty { listOf("Nexus") })
 }
 
