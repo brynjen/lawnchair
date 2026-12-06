@@ -169,8 +169,25 @@ class NexusBudsService : Service() {
         Log.i(TAG, "buds_listening")
     }
 
-    /** The banner's Stop ends the turn that is going on, as a tap that cancels does. */
+    /**
+     * Every `startForegroundService` must be answered with `startForeground`, also when the service
+     * already runs (the trigger asks again each time the app comes to the front): a start left
+     * unanswered is a crash a few seconds later. The banner's Stop ends the turn that is going on, as
+     * a tap that cancels does.
+     */
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        runCatching {
+            ServiceCompat.startForeground(
+                this,
+                NexusBanner.ID,
+                if (NexusBanner.voice != null) NexusBanner.build(this) else notification(TurnPhase.Idle),
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0,
+            )
+        }.onFailure {
+            Log.w(TAG, "buds_foreground_refused", it)
+            stopSelf()
+            return START_NOT_STICKY
+        }
         if (intent?.action == BUDS_ACTION_STOP_TURN) act(BudsAction.Cancel)
         return START_STICKY
     }
